@@ -59,7 +59,7 @@ std::vector<Run> synthRuns()
     moved ("Octave Triple Sub, Square", [] (EngineParams& p) { p.octave = Octave::TripleSub; p.wave = Wave::Square; });
     moved ("Retune Fast, Organ", [] (EngineParams& p) { p.retuneSpeed = RetuneSpeed::Fast; p.wave = Wave::Organ; });
     moved ("Retune Slow, Sine", [] (EngineParams& p) { p.retuneSpeed = RetuneSpeed::Slow; p.wave = Wave::Sine; });
-    moved ("window minimum", [] (EngineParams& p) { p.windowHz = (float) derivedWindowMinHz(); });
+    moved ("window minimum", [] (EngineParams& p) { p.windowHz = (float) g3WindowHz(); }); // 1.1.0's minimum, G3 (the name is the baseline's)
     moved ("window top, Triangle", [] (EngineParams& p) { p.windowHz = (float) kWindowMaxHz; p.wave = Wave::Triangle; });
     moved ("Note Release Fast, Sustain 100%", [] (EngineParams& p) { p.holdMs = noteReleaseMsFor (NoteRelease::Fast); p.sustainPercent = 100.0f; });
     for (int choice : { 0, harmonizeChoice (0) })

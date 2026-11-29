@@ -58,14 +58,16 @@ private:
 // ---------------------------------------------------------------------------
 // Hero, left (section 3): set your latency.
 // ---------------------------------------------------------------------------
-// The big knob: 15 detents (gtt::latencyDetentHz), 270 degrees, turning right lowers the latency. Ticks up to the pointer in the text
-// colour, past it in the control-border colour; the real latency of detents 0, 4, 8, 12 and 14 round the outside. A drag snaps to the
+// The big knob: 18 detents (gtt::latencyDetentHz, E3 .. A4; 1.1.1), 270 degrees, turning right lowers the latency. Ticks up to the
+// pointer in the text colour, past it in the control-border colour; the latency at the bottom (E3), the open strings' detents (G3, B3,
+// E4) and the top (A4) round the outside, their ticks long. A drag snaps to the
 // detents; between detents (a host's automation) the pointer sits at the true position.
 //  - Drag: a press on the tick ring or labels (outside the skirt) jumps to the detent under it and follows the mouse round the centre
 //    (the mockup's setFromEvent). A press on the skirt or face starts as the motion says: round the knob, the pointer follows the
-//    angle; toward or away from the centre (or a press near the hub), a vertical drag, up = right = faster, 12 px a detent.
+//    angle; toward or away from the centre (or a press near the hub), a vertical drag, up = right = faster, 10 px a detent (1.1.1: 18 detents,
+//    so the whole sweep is about as far as 1.1.0's 15 at 12 px).
 //  - The wheel: one detent a notch (a trackpad: one per 0.12 of travel), up = right.
-//  - Double-click: the default (B3, 8.3 ms).
+//  - Double-click: the default (B3, 8.4 ms).
 // Every change is one gesture (begin / end), so hosts record automation properly.
 class LatencyKnob : public juce::Component
 {
@@ -76,7 +78,7 @@ public:
     double hz() const { return value; }
     double position() const; // detents, 0 .. 14 (continuous between them)
     juce::StringArray labelTexts() const; // the latency labels, left to right (detents 0, 4, 8, 12, 14)
-    // Accessibility: "latency 8.3 ms, lowest note B3".
+    // Accessibility: "latency 8.4 ms, lowest note B3".
     static juce::String describe (double fs, double hz);
 
     void paint (juce::Graphics&) override;
@@ -88,7 +90,7 @@ public:
 
     static constexpr int kWidth = 200, kHeight = 178; // the mockup's 200 x 200 box; the empty strip under the labels left off
     static constexpr float kCentre = 100.0f;
-    static constexpr int kPixelsPerDetent = 12;
+    static constexpr int kPixelsPerDetent = 10;
 
 private:
     enum class Drag

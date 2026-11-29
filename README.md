@@ -14,18 +14,22 @@ ShortOrder turns a guitar's pitch into a hard-snapped monophonic synth voice wit
 
 **[Download the latest release](../../releases/latest)**
 
-| Latency setting | Lowest note | Within a phrase | Note from silence (typical) |
-|---|---|---|---|
-| Slowest | G3 | 5.2 ms | ~12 ms |
-| Default | B3 | 4.1 ms | ~9.5 ms |
-| Fastest | A4 | 2.4 ms | ~7.5 ms |
+| Latency setting | Lowest note | Knob shows (median, pick to sound) | 68% of notes within | 95% of notes within | Notes that sound |
+|---|---|---|---|---|---|
+| Slowest | E3 | 11.7 ms | 10.6–12.8 ms | 9.5–16.4 ms | 100% |
+| | G3 (open G) | 10.1 ms | 9.1–11.2 ms | 8.3–14.7 ms | 100% |
+| Default | B3 (open B) | 8.4 ms | 7.4–9.5 ms | 6.7–12.8 ms | 100% |
+| | E4 (open high E) | 6.8 ms | 5.8–7.8 ms | 5.1–10.9 ms | 100% |
+| Fastest | A4 | 5.5 ms | 4.5–6.5 ms | 4.0–9.4 ms | 100% |
 
-Every playable note gets the same delay at a given setting. Notes below the lowest note are not tracked. To reach them, play higher and use Octave to drop the voice.
+**The knob shows the measured time from the pick to the sound** of a new note: the median of about 1,200 to 3,900 real picked notes at each setting. Half the notes come sooner and half later. The spread is close to flat over one 2.7 ms reading step, plus a short tail of slower notes, so it is given as ranges of real notes rather than as a bell-curve sigma: the "68%" and "95%" columns are the middle 68% and 95% of the notes (the "1 sigma" and "2 sigma" ranges). Not counted: your interface's round trip, the DI, other plug-ins and the host's buffer. How it works, and how it was measured, is [below](#how-latency-works).
+
+Every playable note gets the same delay at a given setting: most notes land within about ±1 ms of the knob's number, and a few take a reading or two longer. Notes below the lowest note are not tracked. To reach them, turn the knob left, or play higher and use Octave to drop the voice.
 
 ## The faceplate
 
 - **Status (header):** `listening`, `tracking E4`, `too low – try octave` or `above board`.
-- **Latency:** the large knob. Turn it right for less latency and a higher lowest note. It has 15 steps, one per semitone from G3 to A4, and shows the delay in ms.
+- **Latency:** the large knob. Turn it right for less latency and a higher lowest note. It has 18 steps, one per semitone from E3 to A4, labelled at E3, the open G, B and high E strings, and A4. It shows the measured time in ms from the pick to the sound of a new note (the median).
 - **Neck:** 21 frets of LEDs. Green frets play at the current setting. Orange shows the note you are playing (every position of it, since the plug-in cannot tell which string you're on). Blue shows Freeze's held notes. A ring marks a note below range, and an arrow marks one above the board.
 - **Note Shape:**
   - **Sustain** (0–100%): how much of the guitar's natural fade the synth ignores while a note is detected.
@@ -45,7 +49,7 @@ A new pick within 100 ms of the last note glides in from that note.
 
 Download from [Releases](../../releases/latest). Everything is signed and notarized.
 
-**Installer:** open `ShortOrder-1.1.0-macOS.pkg`, click **Customize**, and choose the formats you want: AU, VST3, AAX or the standalone app.
+**Installer:** open `ShortOrder-1.1.1-macOS.pkg`, click **Customize**, and choose the formats you want: AU, VST3, AAX or the standalone app.
 
 **Zips:**
 
@@ -79,12 +83,26 @@ Download from [Releases](../../releases/latest). Everything is signed and notari
 
 ## How latency works
 
-- **Monophonic on purpose.** A single-note detector needs to see about two cycles of the lowest note it allows. A polyphonic tracker has to separate several notes at once, which takes a longer look; software trackers typically measure 20–40 ms.
-- **The window sets the floor.** The knob sets the detector's window, from 10.4 ms (G3) to 4.7 ms (A4) at 48 kHz. The synth plays on a timeline delayed by half a window (5.2 ms to 2.4 ms, which is what the knob shows), so the delay is the same for every note in range. Most guitar synths are pitch-dependent instead: fast on high notes and slow on low ones.
-- **Note starts take longer.** Within a phrase (slides, legato, re-picks while a note sounds), the delay equals the setting. A note from silence starts later: about 9.5 ms after the pick at the default (about 12 ms at the slowest setting, about 7.5 ms at the fastest), because the first confident reading of a new note is centred half a window after the pick, and the voice then plays half a window behind. If that first reading lands on a neighbouring note, the voice jumps straight to the right one instead of sliding into it.
-- **What's not counted.** These figures are detection latency only. The interface's round trip is usually about 3–6 ms at a 64-sample buffer.
+**The maths, briefly.**
 
-The figures were measured offline on real DI takes.
+- **The knob names the lowest note you want to play.** A single-note pitch detector has to see about two cycles of the lowest note it allows, so the knob sets a window of two periods of that note: L = 2 / f. (Each setting's f sits a little under its note, so a slightly flat note still reads.)
+- **The synth plays half a window behind your input,** D = L / 2. The detector takes a reading every 128 samples (2.7 ms at 48 kHz), and each reading describes the middle of its window, so the voice waits half a window for it. That delay is the same for every note at a given setting. The plug-in reports no latency to your DAW; this delay is part of the sound.
+- **A new note sounds about one window after the pick.** Its first confident reading is centred half a window after the pick, and the voice plays it half a window later: about L, plus up to one 2.7 ms reading step, depending on where the pick falls between two readings.
+- **The spread.** That step is the jitter: spread evenly over 2.7 ms, it has a standard deviation of about 0.8 ms (2.7 / √12). A few notes take a reading or two more, which makes the tail.
+- **Worked example, the default (B3):** f = 240.6 Hz, so L = 2 / 240.6 Hz = 8.3 ms and D = 4.1 ms. L is the guide for the lowest note; higher notes are often read a little sooner. Measured: 8.4 ms median (what the knob shows), 68% of notes within 7.4–9.5 ms, 95% within 6.7–12.8 ms.
+- **Why the knob shows a measurement and not L.** At the slow end most notes come a little sooner than L (a note above the window's lowest note can be read before the whole window holds it): E3 shows 11.7 ms against L = 12.3. At the fast end the reading step weighs more: A4 shows 5.5 ms against L = 4.7.
+
+**In practice.**
+
+- **Lower note, longer window, later note.** Each semitone you move the lowest note down adds about 6% to the window and about 0.3 to 0.5 ms to the knob's number: 8.4 ms at B3, 10.1 ms at G3, 11.7 ms at E3.
+- **Lead playing:** the default (B3) or faster. Every note from B3 (the open B string) up plays, on any string, and new notes speak in about 8.4 ms.
+- **Fast runs up the neck:** E4 (6.8 ms) or A4 (5.5 ms). You give up every note below the knob's note: at A4, the high E string from the 5th fret up and the top of the neck on the B, G and D strings. The neck on the faceplate shows what still plays.
+- **Lower lines:** set the knob to the lowest note you play. E3 (the slowest setting, 11.7 ms) plays E3 and up: the G, B and high E strings whole, the D string from the 2nd fret, the A string from the 7th and the low E from the 12th. For lower notes, the way ShortOrder was built around: play the line an octave or two higher, keep a short window, and use **Octave** to drop the voice.
+- **In a phrase and from silence.** A new pitch takes about one window either way: after a rest, after a damped note, or over a note still ringing. Within a phrase, though, the voice is already sounding, and it follows your picking dynamics at the shorter delay D (4.1 ms at the default). Slides and legato notes change pitch only as fast as the detector can read the new note, and then glide in at the **Retune** speed (Fast doesn't glide).
+- **Not quite every note right first.** About 5 notes in 100 sound a wrong note for a few milliseconds before the right one at the default, and about 7 in 100 at the slowest setting (E3).
+- **What's not counted.** These figures are measured from the pick at the plug-in's input to the synth at its output. On top come your audio interface's round trip (usually about 3–6 ms at a 64-sample buffer), the DI, any other plug-ins on the track, and the host's buffer if your DAW adds one.
+
+**How it was measured.** Offline, at the default settings, on about 1,200 to 3,900 picked notes per setting: the DI scale recordings of a public research dataset (two players), a Telecaster's DI plucks on every string, and two of my own test takes. The clock starts at the pick's edge in the input (the foot of the attack) and stops when the synth first sounds the right note. Every setting was measured at 44.1, 48 and 96 kHz (each recording resampled); the medians agree to within 0.1 ms, and the knob shows the one for your session's rate (the table is 48 kHz). Notes below each setting's lowest note aren't counted at that setting. Most of the notes are from that dataset; on my own Telecaster takes, notes came about 1 ms later than the knob shows (0.6 to 1.3 ms), mostly from the occasional wrong first note.
 
 ## Signal path
 

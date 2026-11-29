@@ -19,7 +19,7 @@ struct Readout
     std::atomic<bool> twoPlusNotes { false }; // the "2+ NOTES?" hint
     std::atomic<int> voiceNote { 0 };      // outNote shifted down by the octave
     std::atomic<float> voiceHz { 0.0f };   // the voice's actual pitch: f(T) x octave ratio
-    std::atomic<float> latencyMs { 0.0f };
+    std::atomic<float> voiceDelayMs { 0.0f }; // D, the voice's delay (ms); the faceplate shows L (Latency.h)
     std::atomic<int> windowLength { 0 };   // L in samples, as the engine is running it
     // The voice on the delayed (sounding) timeline, per block.
     std::atomic<bool> voiceOpen { false };       // sounding or holding (not faded / not started)

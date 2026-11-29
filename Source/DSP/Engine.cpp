@@ -655,7 +655,7 @@ void Engine::process (const float* in, float* out, int numSamples, const EngineP
     }
 
     const auto relaxed = std::memory_order_relaxed;
-    readoutState.latencyMs.store ((float) (1000.0 * voiceDelay / fs), relaxed);
+    readoutState.voiceDelayMs.store ((float) (1000.0 * voiceDelay / fs), relaxed);
     readoutState.windowLength.store (windowLen, relaxed);
     if (lowestGain < 1.0f)
         readoutState.gainReductionDb.store (std::min (readoutState.gainReductionDb.load (relaxed), 20.0f * std::log10 (lowestGain)), relaxed);

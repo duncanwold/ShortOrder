@@ -15,6 +15,7 @@
 #include "ChordName.h"
 #include "ChordSplit.h"
 #include "Latency.h"
+#include "LatencyRange.h"
 #include <set>
 #include <deque>
 #include <numeric>
@@ -249,7 +250,7 @@ std::vector<ZoneSetting> zoneSettings()
 {
     EngineParams top, mid, bottom; // v0.5.2's defaults (detection doesn't depend on what changed)
     top.windowHz = (float) kWindowMaxHz;
-    bottom.windowHz = (float) derivedWindowMinHz();
+    bottom.windowHz = (float) g3WindowHz();
     return { { "424.26 Hz (top)", top }, { "240.62 Hz (default)", mid }, { "192.99 Hz (minimum)", bottom } };
 }
 
@@ -427,7 +428,7 @@ void testDetector()
     };
     // The playable zone: its minimum (G3 reliable), Window 220, the default (240.6 Hz), 300 Hz and
     // the top (424.26 Hz, A4 reliable). A tone is only trackable when its period fits the window (f > window).
-    const double wMin = derivedWindowMinHz(), wMid = defaultWindowHz();
+    const double wMin = g3WindowHz(), wMid = defaultWindowHz();
     const Case cases[] = {
         { "saw", 196.0, wMin, kFs }, { "saw", 220.0, wMin, kFs }, { "saw", 440.0, wMin, kFs },
         { "saw", 233.08, 220.0, kFs }, { "saw", 440.0, 220.0, kFs }, { "saw", 880.0, 220.0, kFs, true },
@@ -513,7 +514,7 @@ bool tracksSteadily (bool ks, double hz, double window)
 
 void probeReliable()
 {
-    for (double w : { derivedWindowMinHz(), 220.0, (double) defaultWindowHz(), 270.0, 300.0, 360.0, kWindowMaxHz })
+    for (double w : { g3WindowHz(), 220.0, (double) defaultWindowHz(), 270.0, 300.0, 360.0, kWindowMaxHz })
     {
         juce::String line = juce::String::formatted ("window %6.2f Hz (tauMax %4d):", w, tauMaxFor (kFs, w));
         for (bool ks : { false, true })
@@ -533,7 +534,7 @@ void probeReliable()
 // The readout's LOWEST RELIABLE claim: that note, played 25 c flat, tracks (saw and pluck).
 void testReadoutClaim()
 {
-    for (double w : { derivedWindowMinHz(), 200.0, 220.0, (double) defaultWindowHz(), 260.0, 280.0, 300.0, 340.0, 380.0, kWindowMaxHz })
+    for (double w : { g3WindowHz(), 200.0, 220.0, (double) defaultWindowHz(), 260.0, 280.0, 300.0, 340.0, 380.0, kWindowMaxHz })
     {
         const int note = lowestReliableNote (kFs, w);
         const double flatHz = hzFromMidi (note - kReliableFlatMarginCents / 100.0);
@@ -583,7 +584,7 @@ void testTab()
 
     // The readout's lowest reliable note across the Window range, as tab.
     juce::String line;
-    for (double w : { derivedWindowMinHz(), 220.0, (double) defaultWindowHz(), 300.0 })
+    for (double w : { g3WindowHz(), 220.0, (double) defaultWindowHz(), 300.0 })
         line << juce::String (w, 2) << " Hz: " << tabPositionText (tabPositionFor (lowestReliableNote (kFs, w))) << "; ";
     info ("lowest reliable @ 48 kHz -- " + line.trimEnd());
 }
@@ -616,7 +617,7 @@ void testFretboard()
                         { { 4, 0, S::InTuneOnly }, { 3, 4, S::InTuneOnly }, { 0, 19, S::InTuneOnly }, { 3, 3, S::WontTrack }, { 4, 1, S::Reliable },
                           { 2, 8, S::WontTrack }, { 2, 9, S::InTuneOnly }, { 2, 10, S::Reliable } } };
     // The two ends of the playable zone at 48 kHz, from the real rule.
-    const double wMin = derivedWindowMinHz();
+    const double wMin = g3WindowHz();
     const Case slowEnd { "Window minimum (192.99 Hz)", trackableFloorHz (kFs, wMin), lowestReliableNote (kFs, wMin),
                          { { 3, 0, S::Reliable }, { 2, 5, S::Reliable }, { 2, 4, S::WontTrack }, { 0, 14, S::WontTrack }, { 0, 15, S::Reliable }, { 5, 21, S::Reliable } } };
     // At 300 Hz the floor is MIDI 62.37 and lowest reliable 63: no whole note between, so no yellow.
@@ -693,17 +694,17 @@ SawTrack sawTrackAt (double fs, double hz, double window)
 
 void testWindowMinimum()
 {
-    const double wMin = derivedWindowMinHz();
+    const double wMin = g3WindowHz();
     const double rates[] = { 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 };
     juce::String line;
     bool g3Everywhere = true, aboveIsHigher = false;
     for (double fs : rates)
     {
-        g3Everywhere = g3Everywhere && lowestReliableNote (fs, wMin) == kPlayableLowestNote;
-        aboveIsHigher = aboveIsHigher || lowestReliableNote (fs, wMin + 0.01) > kPlayableLowestNote;
+        g3Everywhere = g3Everywhere && lowestReliableNote (fs, wMin) == kG3Note;
+        aboveIsHigher = aboveIsHigher || lowestReliableNote (fs, wMin + 0.01) > kG3Note;
         line << juce::String (fs / 1000.0, 1) << "k: tau " << tauMaxFor (fs, wMin) << ", " << juce::String (1000.0 * windowLengthFor (fs, wMin) / fs, 2) << " ms; ";
     }
-    info (juce::String::formatted ("derived minimum window: %.2f Hz (G3 - 25 c = %.2f Hz)", wMin, hzFromMidi (kPlayableLowestNote - 0.25)));
+    info (juce::String::formatted ("derived minimum window: %.2f Hz (G3 - 25 c = %.2f Hz)", wMin, hzFromMidi (kG3Note - 0.25)));
     info ("  at the minimum -- " + line.trimEnd());
     check (g3Everywhere, juce::String::formatted ("Window %.2f Hz: lowest reliable is exactly G3 at 44.1 / 48 / 88.2 / 96 / 176.4 / 192 kHz", wMin));
     check (aboveIsHigher, juce::String::formatted ("Window %.2f Hz (0.01 Hz higher): lowest reliable rises above G3 at some rate, so the minimum is the lowest-latency G3 window", wMin + 0.01));
@@ -711,7 +712,7 @@ void testWindowMinimum()
     bool zoneOk = true;
     for (double w = wMin; w <= kWindowMaxHz; w += 0.25)
         for (double fs : rates)
-            zoneOk = zoneOk && lowestReliableNote (fs, w) >= kPlayableLowestNote;
+            zoneOk = zoneOk && lowestReliableNote (fs, w) >= kG3Note;
     check (zoneOk, juce::String::formatted ("Every setting from %.2f to %.2f Hz: lowest reliable at or above G3; latency %.2f .. %.2f ms at 48 kHz", wMin,
                                             kWindowMaxHz, 1000.0 * voiceDelayFor (kFs, kWindowMaxHz) / kFs, 1000.0 * voiceDelayFor (kFs, wMin) / kFs));
 
@@ -775,11 +776,38 @@ void testWindowMinimum()
     }
 
     // As played, at the minimum: G3 25 c flat tracks (saw and pluck); F#3 in tune doesn't.
-    const double g3Flat = hzFromMidi (kPlayableLowestNote - 0.25);
+    const double g3Flat = hzFromMidi (kG3Note - 0.25);
     const bool saw = tracksSteadily (false, g3Flat, wMin), ks = tracksSteadily (true, g3Flat, wMin);
-    const bool fSharp = tracksSteadily (false, hzFromMidi (kPlayableLowestNote - 1), wMin);
-    check (saw && ks && ! fSharp, juce::String::formatted ("At the minimum window, G3 played 25 c flat tracks (saw %s, pluck %s); F#3 in tune %s",
+    const bool fSharp = tracksSteadily (false, hzFromMidi (kG3Note - 1), wMin);
+    check (saw && ks && ! fSharp, juce::String::formatted ("At the G3 detent (1.1.0's minimum), G3 played 25 c flat tracks (saw %s, pluck %s); F#3 in tune %s",
                                                             saw ? "yes" : "NO", ks ? "yes" : "NO", fSharp ? "TRACKS" : "doesn't"));
+
+    // 1.1.1, the range's minimum (kWindowMinHz, 162.27 Hz): lowest reliable E3 at every common rate; E3 25 c flat tracks (saw and pluck),
+    // at 44.1 / 48 / 96 kHz too (sawTrackAt); D#3 in tune doesn't; the engine's buffers hold it (a 55 Hz request clamps to it, below).
+    {
+        bool e2Everywhere = true;
+        juce::String at;
+        for (double fs : rates)
+        {
+            e2Everywhere = e2Everywhere && lowestReliableNote (fs, kWindowMinHz) == kLowestKnobNote;
+            at << juce::String (fs / 1000.0, 1) << "k: tau " << tauMaxFor (fs, kWindowMinHz) << ", L " << juce::String (1000.0 * windowLengthFor (fs, kWindowMinHz) / fs, 2) << " ms; ";
+        }
+        const double e2Flat = hzFromMidi (kLowestKnobNote - 0.25);
+        const bool e2Saw = tracksSteadily (false, e2Flat, kWindowMinHz), e2Ks = tracksSteadily (true, e2Flat, kWindowMinHz);
+        const bool dSharp = tracksSteadily (false, hzFromMidi (kLowestKnobNote - 1), kWindowMinHz);
+        bool rates3 = true;
+        juce::String worst;
+        for (double fs : { 44100.0, 48000.0, 96000.0 })
+        {
+            const auto t = sawTrackAt (fs, e2Flat, kWindowMinHz);
+            rates3 = rates3 && t.voiced && t.worstCents < 10.0;
+            worst << juce::String (fs / 1000.0, 1) << "k " << juce::String (t.worstCents, 1) << " c; ";
+        }
+        check (e2Everywhere && e2Saw && e2Ks && ! dSharp && rates3,
+               juce::String::formatted ("At the minimum (%.2f Hz), lowest reliable E3 at every rate; E3 played 25 c flat tracks (saw %s, pluck %s; saw at 44.1 / 48 / 96 kHz: ",
+                                        kWindowMinHz, e2Saw ? "yes" : "NO", e2Ks ? "yes" : "NO")
+                   + worst.trimEnd() + juce::String::formatted ("); D#3 in tune %s -- ", dSharp ? "TRACKS" : "doesn't") + at.trimEnd());
+    }
 
     // The engine clamps into the zone, and buffers are sized for it.
     Engine e;
@@ -788,8 +816,8 @@ void testWindowMinimum()
     p.windowHz = 55.0f;
     std::vector<float> silence (6400, 0.0f);
     runEngine (e, silence, p);
-    check (e.windowLength() == windowLengthFor (kFs, wMin) && e.currentLatencySamples() == voiceDelayFor (kFs, wMin),
-           juce::String::formatted ("A 55 Hz request clamps to the minimum: L = %d samples, the voice's delay %d (%.2f ms)", e.windowLength(), e.currentLatencySamples(), 1000.0 * e.currentLatencySamples() / kFs));
+    check (e.windowLength() == windowLengthFor (kFs, kWindowMinHz) && e.currentLatencySamples() == voiceDelayFor (kFs, kWindowMinHz),
+           juce::String::formatted ("A 55 Hz request clamps to the minimum (1.1.1: E3, 162.27 Hz): L = %d samples, the voice's delay %d (%.2f ms)", e.windowLength(), e.currentLatencySamples(), 1000.0 * e.currentLatencySamples() / kFs));
     info (juce::String::formatted ("preallocated for the longest window at 96 kHz: tauMax %d (v0.3, 55 Hz: %d), engine history %d samples (v0.3: %d)", maxTauFor (kFs),
                                    (int) std::lround (96000.0 / 55.0), nextPow2 (8 * maxTauFor (kFs)), nextPow2 (8 * (int) std::lround (96000.0 / 55.0))));
 }
@@ -807,7 +835,7 @@ void testHysteresis()
         double window, baseHz;
         int baseNote;
     };
-    for (const Case c : { Case { derivedWindowMinHz(), 220.0, 57 }, Case { 220.0, 440.0, 69 }, Case { 300.0, 440.0, 69 } })
+    for (const Case c : { Case { g3WindowHz(), 220.0, 57 }, Case { 220.0, 440.0, 69 }, Case { 300.0, 440.0, 69 } })
     {
         const double parkStart = 1.0, seconds = 4.0;
         auto centsAt = [=] (double t) {
@@ -868,7 +896,7 @@ void testUnvoiced()
 
     for (auto& c : cases)
     {
-        for (double w : { derivedWindowMinHz(), (double) defaultWindowHz(), 300.0, kWindowMaxHz })
+        for (double w : { g3WindowHz(), (double) defaultWindowHz(), 300.0, kWindowMaxHz })
         {
             auto hops = collectHops (c.sig, detectorParams (w), juce::String ("unvoiced_") + c.name + "_win" + juce::String (w, 0));
             int voiced = 0;
@@ -1188,7 +1216,7 @@ void testWindowSweep()
 
     // A: stepped -- six settings, 0.5 s each (each move settles, so each one swaps).
     {
-        const double steps[] = { kWindowMaxHz, 360.0, 300.0, 250.0, 215.0, derivedWindowMinHz() };
+        const double steps[] = { kWindowMaxHz, 360.0, 300.0, 250.0, 215.0, g3WindowHz() };
         auto windowAt = [&] (double t) { return (float) steps[std::min<size_t> (5, (size_t) (t / 0.5))]; };
         auto r = render (Wave::Sine, windowAt, 3.2);
         writeWav ("test6_window_steps_sine", r.out);
@@ -1220,7 +1248,7 @@ void testWindowSweep()
 
     // B: continuous drag from the top to the minimum over 3 s, then hold: one swap after it settles.
     {
-        auto windowAt = [] (double t) { return (float) (kWindowMaxHz + (derivedWindowMinHz() - kWindowMaxHz) * std::min (1.0, t / 3.0)); };
+        auto windowAt = [] (double t) { return (float) (kWindowMaxHz + (g3WindowHz() - kWindowMaxHz) * std::min (1.0, t / 3.0)); };
         auto r = render (Wave::Sine, windowAt, 4.5);
         writeWav ("test6_window_drag_sine", r.out);
         writeWav ("test6_window_drag_saw", render (Wave::Saw, windowAt, 4.5).out);
@@ -1232,7 +1260,7 @@ void testWindowSweep()
         float ratio = 0.0f;
         const bool noClicks = swapClicks (r, ratio);
         const double swapAt = (double) (swapBlock * 64) / kFs;
-        check (r.swaps == 1 && r.lat.back() == voiceDelayFor (kFs, derivedWindowMinHz()),
+        check (r.swaps == 1 && r.lat.back() == voiceDelayFor (kFs, g3WindowHz()),
                "Continuous drag coalesces into " + juce::String (r.swaps) + " swap, " + juce::String (1000.0 * (swapAt - 3.0), 0)
                    + " ms after the knob stops (100 ms settle + 20 ms fade-out)");
         check (noClicks, "Continuous drag: no click at the swap (max step " + juce::String (ratio, 2) + "x the steady tone's)");
@@ -1734,7 +1762,7 @@ void testFixedDetection()
 {
     auto same = [] (float a, float b) { return std::equal_to<float>() (a, b); };
     bool exact = true;
-    for (auto [window, hold] : { std::pair { defaultWindowHz(), 350.0f }, std::pair { (float) kWindowMaxHz, 0.0f }, std::pair { (float) derivedWindowMinHz(), 500.0f } })
+    for (auto [window, hold] : { std::pair { defaultWindowHz(), 350.0f }, std::pair { (float) kWindowMaxHz, 0.0f }, std::pair { (float) g3WindowHz(), 500.0f } })
         for (float sustain : { 0.0f, 50.0f, 100.0f })
         {
             EngineParams p = v051Defaults();
@@ -1825,7 +1853,7 @@ void testManual()
 void testDirectWindowHold()
 {
     auto same = [] (float a, float b) { return std::equal_to<float>() (a, b); };
-    const float wMin = (float) derivedWindowMinHz();
+    const float wMin = (float) g3WindowHz();
     bool allSet = true;
     int n = 0;
     for (float window : { wMin, defaultWindowHz(), 271.3f, 300.0f, 377.0f, (float) kWindowMaxHz })
@@ -2232,7 +2260,7 @@ void testNoteReleaseTail()
 
         // The pitch holds for exactly the option's time after pitch is lost (window minimum: the note is B3).
         EngineParams p = v051Defaults();
-        p.windowHz = (float) derivedWindowMinHz();
+        p.windowHz = (float) g3WindowHz();
         p.holdMs = ms;
         const auto r = runHoldWith (noteGapNote (2.0, true), 1.0, 3.0, p);
         const size_t diff = firstValueDiff (r.out, r.refHold);
@@ -4562,10 +4590,10 @@ void testFolded()
         {
             const auto in = pluckAt (note, amp, 0.8, 3.0);
             auto pf = folded();
-            pf.windowHz = (float) derivedWindowMinHz();
+            pf.windowHz = (float) g3WindowHz();
             auto ps = pf;
             ps.wave = Wave::Saw;
-            const size_t from = (size_t) (0.05 * kFs) + (size_t) voiceDelayFor (kFs, derivedWindowMinHz());
+            const size_t from = (size_t) (0.05 * kFs) + (size_t) voiceDelayFor (kFs, g3WindowHz());
             const double saw = lufs (renderFolded (in, ps).out, from), fold = lufs (renderFolded (in, pf).out, from);
             const double d = fold - saw;
             meanFolded[amp < 0.7f ? 0 : 1] += fold / 22.0;
@@ -5192,7 +5220,7 @@ void probeDynamicsFixWhere()
 {
     EngineParams p;
     p.holdMs = 0.0f;
-    p.windowHz = (float) derivedWindowMinHz();
+    p.windowHz = (float) g3WindowHz();
     const auto in = regressionPhrase (kFs);
     Engine a, b;
     a.prepare (kFs, 64);
@@ -8350,7 +8378,7 @@ void probeSputterFull()
 
     // 1. Detection and the baseline (Sustain 100%, Fast, default window, Saw, Chord Off), note by note, with the CSVs.
     info ("== 1. Baseline per note (Sustain 100%, Note Release Fast, Saw, Chord Off), by window ==");
-    for (auto [wn, w] : { std::pair { "min", (float) derivedWindowMinHz() }, { "default", defaultWindowHz() }, { "top", (float) kWindowMaxHz } })
+    for (auto [wn, w] : { std::pair { "min", (float) g3WindowHz() }, { "default", defaultWindowHz() }, { "top", (float) kWindowMaxHz } })
     {
         const char* wname = wn;
         const float wHz = w;
@@ -8418,7 +8446,7 @@ void probeSputterFull()
         }
     {
         Setting s { "S100 Fast, window min", baseParams() };
-        s.p.windowHz = (float) derivedWindowMinHz();
+        s.p.windowHz = (float) g3WindowHz();
         settings.push_back (s);
         s = { "S100 Fast, window top", baseParams() };
         s.p.windowHz = (float) kWindowMaxHz;
@@ -8584,6 +8612,7 @@ void probeSputterFull()
 #include "RC1QA.inc"
 #include "RC2.inc"
 #include "V11.inc"
+#include "V111.inc"
 
 // v0.5.10: the blip fixes on the real takes (docs/reports/BLIPS-REPORT.md). The engine starts with blipFix(); blips-dry has no blip with the
 // fall lock; on the legato takes no note change follows more than 3 ms later than v0.5.9 but one quiet trill step (24 ms in
@@ -8903,6 +8932,7 @@ std::vector<TestCase> allTests()
         { "probe-v11-knob", v11::probeKnob, true },
         { "probe-v11-clips", v11::probeClips, true },
         { "probe-v11-snaps", v11::probeSnaps, true },
+        { "probe-v111-picks", v111::probePicks, true },
         { "sputter", testSputter },
         { "slides", testSlides },
         { "edge-rule", testEdgeRule },
@@ -9016,7 +9046,7 @@ void runBench()
         {
             PitchDetector d;
             d.prepare (fs, block);
-            d.setWindow (derivedWindowMinHz());
+            d.setWindow (g3WindowHz());
             History h;
             h.prepare (4 * maxTauFor (fs));
             const int hop = hopFor (fs);
@@ -9031,7 +9061,7 @@ void runBench()
                     total += std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
                 }
             }
-            std::printf ("  window %6.2f Hz  %-38s avg %5.2f %%\n", derivedWindowMinHz(), "YIN detector alone", 100.0 * total / ((double) in.size() / fs));
+            std::printf ("  window %6.2f Hz  %-38s avg %5.2f %%\n", g3WindowHz(), "YIN detector alone", 100.0 * total / ((double) in.size() / fs));
         }
 
         // v0.5.4's low-range display detector (message thread, only while an editor is open; not on the audio thread).

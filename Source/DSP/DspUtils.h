@@ -50,10 +50,10 @@ inline int lowestReliableNote (double fs, double windowHz)
     return (int) std::ceil (floorMidi + kReliableFlatMarginCents / 100.0 - 1.0e-9);
 }
 
-// The playable zone's lowest Window setting, derived from the rule above: the highest window
-// (lowest latency) on a 0.01 Hz grid at which the lowest reliable note is G3 (the open G
-// string) at every common sample rate. 192.99 Hz; 10.4 ms of latency at 48 kHz.
-constexpr int kPlayableLowestNote = 55; // G3
+// The G3 detent: the highest window (lowest latency) on a 0.01 Hz grid at which the lowest reliable note is G3 (the open G
+// string) at every common sample rate. 192.99 Hz; L 10.4 ms at 48 kHz. The range's minimum up to 1.1.0 (derivedWindowMinHz); since
+// 1.1.1 the knob's detent 15, and the default (defaultWindowHz) is still computed from it, so it stays bit-identical.
+constexpr int kG3Note = 55; // G3
 // The highest window (on a 0.01 Hz grid, from 300 Hz down) whose lowest reliable note is lowestNote or lower at every
 // common sample rate.
 inline double windowForLowestNote (int lowestNote)
@@ -70,11 +70,20 @@ inline double windowForLowestNote (int lowestNote)
     }
     return 55.0;
 }
-inline double derivedWindowMinHz()
+inline double g3WindowHz()
 {
-    static const double hz = windowForLowestNote (kPlayableLowestNote);
+    static const double hz = windowForLowestNote (kG3Note);
     return hz;
 }
+
+// 1.1.1: the range's minimum, the knob's slowest detent: lowest reliable note E3 at every common rate. A window at E3 itself
+// (164.81 Hz) reads F3 as its lowest reliable note (an E3 played 25 c flat is under it), so the minimum is the nearest value that
+// passes: 162.27 Hz, the highest on a 0.01 Hz grid whose 3 equal steps up to the G3 detent (Latency.h; 100.05 c each) put every detent
+// on its own note at every common rate (the latency-detents test; equal steps pass for a minimum from 153.40 to 162.27 Hz).
+// L = 2 x 296 samples = 12.33 ms at 48 kHz. (1.1.1's first build reached E2, at 80 Hz; Duncan found it too low.) Every buffer is
+// sized for it (maxTauFor).
+constexpr double kWindowMinHz = 162.27;
+constexpr int kLowestKnobNote = 52; // E3
 
 // The low-range display detector's window (v0.5.4, editor side only; LowRange.h): lowest reliable note C2, by
 // the same rule.
@@ -85,9 +94,9 @@ inline double lowRangeWindowHz()
     return hz;
 }
 
-// The Window range is the playable zone: derivedWindowMinHz() .. kWindowMaxHz.
+// The Window range: kWindowMinHz (E3) .. kWindowMaxHz (A4).
 // tauMax = round(fs / windowHz); the detector's window L = 2 * tauMax.
-inline double clampWindow (double hz) { return std::clamp (hz, derivedWindowMinHz(), kWindowMaxHz); }
+inline double clampWindow (double hz) { return std::clamp (hz, kWindowMinHz, kWindowMaxHz); }
 inline int tauMaxFor (double fs, double windowHz) { return (int) std::lround (fs / clampWindow (windowHz)); }
 inline int windowLengthFor (double fs, double windowHz) { return 2 * tauMaxFor (fs, windowHz); }
 // 1.1: the voice's delay D, how far behind the input the voice plays (the latency): L / 2 (= tauMax). Each hop's reading is stamped at
@@ -98,7 +107,7 @@ inline int voiceDelayForWindow (int windowLength) { return windowLength / 2; }
 inline int voiceDelayFor (double fs, double windowHz) { return voiceDelayForWindow (windowLengthFor (fs, windowHz)); }
 // Buffers are sized for the longest window at max(fs, 96 kHz). minWindowHz below the playable
 // zone is only for the offline tests' measuring detector.
-inline int maxTauFor (double fs, double minWindowHz = derivedWindowMinHz())
+inline int maxTauFor (double fs, double minWindowHz = kWindowMinHz)
 {
     return (int) std::lround (std::max (fs, kMaxPlannedSampleRate) / minWindowHz);
 }

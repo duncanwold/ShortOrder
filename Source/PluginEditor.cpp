@@ -301,11 +301,11 @@ juce::String GTTEditor::formatDebugLine (const gtt::Readout& r, const gtt::LowRa
 juce::String GTTEditor::formatWindowLine (double fs, const gtt::DetectionSettings& effective, float gainReductionDb)
 {
     const double windowHz = gtt::clampWindow (effective.windowHz);
-    const double latMs = gtt::latencyMs (fs, windowHz); // the voice's delay, as the readout
+    const auto latMs = gtt::latencyMsText (fs, windowHz); // the measured pick to sound, as the readout (1.1.1)
     const int lowest = gtt::lowestReliableNote (fs, windowHz);
     // The headroom gain, while it's reducing (nothing once it rounds to 0.0 dB).
     const double gr = std::round (gainReductionDb * 10.0) / 10.0;
-    return "LATENCY " + juce::String (std::round (latMs * 10.0) / 10.0, 1) + " ms | LOWEST NOTE " + noteName (lowest) + " ("
+    return "LATENCY " + juce::String (latMs) + " ms | LOWEST NOTE " + noteName (lowest) + " ("
            + gtt::tabPositionLabel (gtt::tabPositionFor (lowest)) + ")" + (gr < 0.0 ? " | GR " + juce::String (gr, 1) + "dB" : juce::String());
 }
 

@@ -220,10 +220,10 @@ const char* waveName (Wave w)
     return "?";
 }
 
-// Between two detents: half way from detent 6 to detent 7 (on the knob's own scale).
+// Between two detents: half way from 1.1.0's detent 6 to detent 7 (1.1.1's 21 and 22; on the knob's own scale).
 double betweenDetentHz()
 {
-    const double lo = (double) latencyDetentHz (6), hi = (double) latencyDetentHz (7);
+    const double lo = (double) latencyDetentHz (kG3LatencyDetent + 6), hi = (double) latencyDetentHz (kG3LatencyDetent + 7);
     return std::sqrt (lo * hi);
 }
 
@@ -275,13 +275,14 @@ std::vector<Setting> settingsFor (int take)
         p.octave = o;
         s.push_back ({ name, p });
     }
-    for (auto [hz, name] : { std::pair { (double) latencyDetentHz (0), "latency G3 (detent 0)" },
-                             { (double) latencyDetentHz (14), "latency A4 (detent 14)" },
+    // The names are the manifest's, so they keep 1.1.0's detent numbers: G3 is 1.1.1's detent 15 (the same value), A4 its 29.
+    for (auto [hz, name] : { std::pair { (double) latencyDetentHz (kG3LatencyDetent), "latency G3 (detent 0)" },
+                             { (double) latencyDetentHz (kLatencyDetents - 1), "latency A4 (detent 14)" },
                              { betweenDetentHz(), "latency between detents 6 and 7" } })
     {
         EngineParams p;
         p.windowHz = (float) hz;
-        s.push_back ({ juce::String (name) + juce::String::formatted (" %.2f Hz, %.2f ms", hz, latencyMs (kFs, hz)), p });
+        s.push_back ({ juce::String (name) + juce::String::formatted (" %.2f Hz, %.2f ms", hz, voiceDelayMs (kFs, hz)), p });
     }
     for (auto [r, name] : { std::pair { RetuneSpeed::Fast, "retune fast" }, { RetuneSpeed::Slow, "retune slow" } })
     {
@@ -313,7 +314,7 @@ juce::var settingsJson (const EngineParams& p, double fs)
 {
     auto* o = new juce::DynamicObject();
     o->setProperty ("windowHz", (double) p.windowHz);
-    o->setProperty ("latencyMs", std::round (latencyMs (fs, p.windowHz) * 100.0) / 100.0);
+    o->setProperty ("latencyMs", std::round (voiceDelayMs (fs, p.windowHz) * 100.0) / 100.0);
     o->setProperty ("wave", waveName (p.wave));
     o->setProperty ("octave", -(int) p.octave);
     o->setProperty ("sustainPercent", (double) p.sustainPercent);

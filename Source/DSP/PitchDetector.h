@@ -75,9 +75,9 @@ class PitchDetector
 public:
     // minWindowHz: the longest window to allocate for. The plugin uses the playable zone's
     // minimum; the offline tests also build a measuring detector with longer windows.
-    void prepare (double sampleRate, int maxBlockSize, double minWindowHz = derivedWindowMinHz());
+    void prepare (double sampleRate, int maxBlockSize, double minWindowHz = kWindowMinHz);
     void reset();
-    // Sets tauMax = round(fs / windowHz) and L = 2 * tauMax (windowHz clamped to minWindowHz .. 300).
+    // Sets tauMax = round(fs / windowHz) and L = 2 * tauMax (windowHz clamped to minWindowHz .. kWindowMaxHz).
     void setWindow (double windowHz);
 
     // Analyse the L samples ending at newestIdx (inclusive). rmsFloor: tests only (investigate-sputter's sticky voicing).

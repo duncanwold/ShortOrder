@@ -21,9 +21,9 @@ constexpr float kConfidence = 0.8125f;
 constexpr float kHysteresisCents = 11.25f;
 
 // Latency / Minimum Pitch default: 240.62 Hz (8.29 ms, lowest reliable B3), the geometric middle of
-// v0.4's range (minimum .. 300 Hz), computed as v0.4's main control did at 50% so the value is
-// bit-identical to v0.4.2's. It no longer sits in the middle since the top moved to 424.26 Hz.
-inline float defaultWindowHz() { return (float) (kV04WindowMaxHz * std::pow (derivedWindowMinHz() / kV04WindowMaxHz, 0.5)); }
+// v0.4's range (its minimum, the G3 detent, .. 300 Hz), computed as v0.4's main control did at 50% so the value is
+// bit-identical to v0.4.2's. It no longer sits in the middle since the top moved to 424.26 Hz (and 1.1.1's minimum to E2).
+inline float defaultWindowHz() { return (float) (kV04WindowMaxHz * std::pow (g3WindowHz() / kV04WindowMaxHz, 0.5)); }
 // Note Release (v0.5.2: a choice) -> the hold time. Each is the engine's Note Release at that time: the
 // pitch hold, the 15 ms gate fade (Fast has only that, and the shorter grace, kReleaseGraceInstantMs), and with
 // Sustain on the fade from the current level. v0.5.9: Fast / Medium / Long = 0 / 500 / 1500 ms (v0.5.8's Instant,

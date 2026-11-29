@@ -300,7 +300,7 @@ juce::String paramsText (const EngineParams& p, double gainDb)
     return juce::String::formatted ("%s, octave %d, retune %s, release %.0f ms, sustain %.0f%%, latency %.2f ms (%.1f Hz), input %+.1f dB",
                                     golden::waveName (p.wave), -(int) p.octave,
                                     p.retuneSpeed == RetuneSpeed::Fast ? "fast" : p.retuneSpeed == RetuneSpeed::Medium ? "medium" : "slow",
-                                    (double) p.holdMs, (double) p.sustainPercent, latencyMs (kFs, p.windowHz), (double) p.windowHz, gainDb);
+                                    (double) p.holdMs, (double) p.sustainPercent, voiceDelayMs (kFs, p.windowHz), (double) p.windowHz, gainDb);
 }
 
 // What Duncan probably had set: coordinate search from the noted settings, scored by the sample correlation with the wet take.

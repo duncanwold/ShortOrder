@@ -2,6 +2,7 @@
 #include "ChordName.h"
 #include "ChordSplit.h"
 #include "Latency.h"
+#include "LatencyRange.h"
 
 using APF = juce::AudioParameterFloat;
 using APB = juce::AudioParameterBool;
@@ -32,18 +33,17 @@ juce::NormalisableRange<float> continuous (float lo, float hi, float skewCentre 
 
 juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout (bool withAdvanced, std::function<double()> sampleRate)
 {
-    const float windowMin = (float) gtt::derivedWindowMinHz(), windowMax = (float) gtt::kWindowMaxHz;
-
     // v0.7, the 1.0 contract (RELEASE-BRIEF.md, "Parameter contract (frozen at 1.0)"): the IDs and names below are what hosts save
     // and show. The names and choices are the faceplate's labels in title case, and the groups are its sections, in its order.
     // Choice order = the gtt enums (RetuneSpeed, NoteRelease, Octave); Wave is gtt::waveForChoice's, Chord gtt::chordChoiceFor's.
     const auto minus = juce::String::fromUTF8 ("\xe2\x88\x92"); // the faceplate's minus sign (U+2212)
     auto latency = std::make_unique<juce::AudioProcessorParameterGroup> ("main", "Latency", "|");
-    // The detector's window (Hz): L = 2 * round(fs / Hz). Skewed about the geometric middle (286.1 Hz), so equal travel is roughly
-    // equal frets of the lowest note over the whole 13.6 semitones; the default (240.62 Hz) sits at 30% of the travel, 300 Hz at 56%.
-    // The value stays Hz; the host's text is the faceplate's ms at the current rate (v0.7), the voice's delay D = L / 2 (1.1: "4.1 ms"
-    // at the default, 48 kHz before a rate is known; 1.0.x showed L, "8.3 ms"; gtt::latencyHostText), and typed text is read back as
-    // ms (gtt::latencyHzForMs; "240 Hz" is still read as Hz).
+    // The detector's window (Hz): L = 2 * round(fs / Hz). 1.1.1: E3 .. A4 (162.27 .. 424.26 Hz). The normalised mapping (what a host
+    // stores for automation) is 1.1.0's own from 0.05 up, so 1.1.0's automation plays as it did there; E3 .. G3 sit under 0.05
+    // (gtt::latencyRange, LatencyRange.h; docs/reports/V1.1.1-REPORT.md).
+    // The value stays Hz; the host's text is the faceplate's ms at the current rate (v0.7), the measured pick to sound (1.1.1: "8.4 ms" at
+    // the default, 48 kHz before a rate is known; 1.1.0 showed the voice's delay D = L / 2, "4.1 ms"; gtt::latencyHostText), and typed ms
+    // go to the detent whose number is nearest (gtt::latencyHzForMs; "240 Hz" is still read as Hz).
     // The unit is in the text, so the label is empty.
     auto rate = [sampleRate] { return sampleRate ? sampleRate() : 0.0; };
     auto latencyToText = [rate] (float hz, int) { return juce::String (gtt::latencyHostText (rate(), hz)); };
@@ -54,7 +54,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout (bool 
             return (float) gtt::clampWindow (v);
         return (float) gtt::latencyHzForMs (rate(), v);
     };
-    latency->addChild (std::make_unique<APF> (pid (ParamIDs::latency), "Latency", continuous (windowMin, windowMax, std::sqrt (windowMin * windowMax)),
+    latency->addChild (std::make_unique<APF> (pid (ParamIDs::latency), "Latency", gtt::latencyRange(),
                                               gtt::defaultWindowHz(),
                                               juce::AudioParameterFloatAttributes().withStringFromValueFunction (latencyToText)
                                                                                    .withValueFromStringFunction (latencyFromText)));

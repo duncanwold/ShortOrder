@@ -172,10 +172,12 @@ void LatencyKnob::paint (juce::Graphics& g)
         const double a = juce::degreesToRadians (deg);
         return juce::Point<float> (c.x + r * (float) std::sin (a), c.y - r * (float) std::cos (a));
     };
-    // 15 ticks at r 64 -> 78 (major, every other one, 2.5 px) and r 64 -> 73 (minor, 1.5 px): up to the pointer in the text colour.
+    // 18 ticks at r 64 -> 78 (major, the labelled detents, 2.5 px) and r 64 -> 73 (minor, 1.5 px): up to the pointer in the text colour.
+    // (1.1.1; up to 1.1.0, 15 ticks, every other one major.)
     for (int k = 0; k < gtt::kLatencyDetents; ++k)
     {
-        const bool major = k % 2 == 0, on = (double) k <= pos + 1e-6;
+        const bool major = std::find (std::begin (gtt::kLatencyLabelDetents), std::end (gtt::kLatencyLabelDetents), k) != std::end (gtt::kLatencyLabelDetents);
+        const bool on = (double) k <= pos + 1e-6;
         const double deg = gtt::latencyKnobAngle (k);
         g.setColour (on ? kText : kControlBorder);
         juce::Path tick;
@@ -183,7 +185,7 @@ void LatencyKnob::paint (juce::Graphics& g)
         tick.lineTo (at (deg, major ? 78.0f : 73.0f));
         g.strokePath (tick, juce::PathStrokeType (major ? 2.5f : 1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
-    // The real latency at detents 0, 4, 8, 12 and 14, at r 92.
+    // The latency at the bottom (E3, 0), the open strings' detents (G3, B3, E4: 3, 7, 12) and the top (A4, 17), at r 92.
     g.setColour (kSecondary);
     g.setFont (font (11.0f));
     for (int k : gtt::kLatencyLabelDetents)
@@ -274,7 +276,7 @@ void LatencyKnob::mouseUp (const juce::MouseEvent&)
 
 void LatencyKnob::mouseDoubleClick (const juce::MouseEvent&)
 {
-    // The default, B3 (8.3 ms). The second click's press has opened a gesture; the value goes in it (closed on release).
+    // The default, B3 (8.4 ms). The second click's press has opened a gesture; the value goes in it (closed on release).
     if (inGesture)
     {
         lastSet = -1;
